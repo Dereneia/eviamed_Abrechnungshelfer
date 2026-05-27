@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>eviamed Abrechnungshelfer</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; justify-content: center; padding: 15px; background-color: #f9f9f9; color: #575756; margin: 0; }
+        #app { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 8px 16px rgba(0,0,0,0.05); max-width: 550px; width: 100%; text-align: center; }
+        .header-container { margin-bottom: 20px; }
+        .logo { max-width: 180px; height: auto; margin-bottom: 10px; }
+        h1 { font-size: 1.3rem; color: #575756; margin: 0; font-weight: 700; }
+        hr { border: 0; height: 1px; background: #eee; margin: 15px 0; }
+        h2 { color: #575756; font-size: 1.15rem; margin-bottom: 20px; line-height: 1.4; text-align: left; }
+        .btn-container { display: flex; flex-direction: column; gap: 10px; }
+        
+        /* Button Styling Optimierung */
+        .btn { 
+            width: 100%; 
+            padding: 14px; 
+            border: none; 
+            background-color: #FFD700; 
+            color: #575756; 
+            border-radius: 8px; 
+            cursor: pointer; 
+            text-align: left; 
+            font-size: 1rem; 
+            font-weight: 600; 
+            transition: background 0.2s, transform 0.1s; 
+            -webkit-tap-highlight-color: transparent; /* Verhindert blauen Rahmen auf Mobilgeräten */
+        }
+        
+        .btn:hover { background-color: #e6c200; }
+        .btn:active { transform: scale(0.98); background-color: #d4b200; } /* Feedback beim Tippen */
+
+        /* Stil für die Zusatzinfo im Button */
+        .btn-info { 
+            display: block; 
+            font-size: 0.8rem; 
+            font-weight: 400; 
+            margin-top: 4px; 
+            line-height: 1.2;
+            color: #666;
+        }
+
+        .btn-back { background-color: #878787; color: white; margin-top: 20px; text-align: center; }
+        .btn-restart { background-color: #575756; color: white; margin-top: 15px; text-align: center; }
+        .result { background-color: #fffdf0; border-left: 6px solid #FFD700; padding: 20px; border-radius: 4px; font-weight: 500; line-height: 1.5; margin-bottom: 10px; text-align: left; }
+        
+        /* Mobile Anpassung */
+        @media (max-width: 480px) {
+            #app { padding: 20px; }
+            h1 { font-size: 1.1rem; }
+            h2 { font-size: 1rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <div class="header-container">
+        <img src="https://i.postimg.cc/htcyq4CW/logo.png" alt="eviamed Logo" class="logo">
+        <h1>eviamed Abrechnungshelfer</h1>
+    </div>
+    <hr>
+    <div id="content"></div>
+</div>
+
+<script>
+    const data = [
+        { id: "start", text: "Alter der Patientin bei der Abstrichentnahme", options: [ {t: "unter 35 Jahren", next: "u35_check"}, {t: "älter/gleich 35 Jahre", next: "ue35_check"} ] },
+        
+        { id: "u35_check", text: "Fand in den letzten zwei Jahren einer der folgenden Eingriffe statt?", options: [ 
+            {t: "Abklärungskolposkopie", next: "u35_akk_ergebnis"}, 
+            {t: "Konisation/Laservaporisation", next: "res_koni"}, 
+            {t: "Hysterektomie", next: "he_check_u35"},
+            {t: "kurative Kolposkopie", next: "res_kura_kolpo_u35", info: "Kolposkopie außerhalb des Algorithmus (z. B. nach pos. IGEL/Kurativ-Zyto oder auff. Nachsorge nach Konisation)"},
+            {t: "nein", next: "u35_screening"} 
+        ]},
+        { id: "u35_akk_ergebnis", text: "Wie lautete das Ergebnis?", options: [
+            {t: "negativ / CIN 1 / CIN2", next: "res_akk_u35"},
+            {t: "CIN 3 oder höher", next: "res_cin3_therapie"}
+        ]},
+        { id: "u35_screening", text: "Wurde in diesem Kalenderjahr schon die 01761 abgerechnet?", options: [
+            {t: "ja", next: "u35_befund"},
+            {t: "nein", next: "res_pzyto_okay"},
+            {t: "nicht bekannt", next: "res_pzyto_unknown"}
+        ]},
+        { id: "u35_befund", text: "Wie lautete das Pap-Ergebnis?", options: [
+            {t: "I / II-a", next: "res_u35_kurativ_jahr"},
+            {t: "II-p / II-g / IIID1", next: "res_azyto_01764"},
+            {t: "IIID2 / III-p / III-g / IV / V", next: "res_akk_kura"},
+            {t: "III-e", next: "res_endometrium"},
+            {t: "0 (t.u.)", next: "res_pzyto_okay"}
+        ]},
+
+        { id: "ue35_check", text: "Fand in den letzten zwei Jahren einer der folgenden Eingriffe statt?", options: [ 
+            {t: "Abklärungskolposkopie", next: "ue35_akk_ergebnis"}, 
+            {t: "Konisation/Laservaporisation", next: "res_koni"}, 
+            {t: "Hysterektomie", next: "he_check_ue35"},
+            {t: "kurative Kolposkopie", next: "res_kura_kolpo_ue35", info:  "Kolposkopie außerhalb des Algorithmus (z. B. nach pos. IGEL/Kurativ-Zyto oder auff. Nachsorge nach Konisation)"},
+            {t: "nein", next: "ue35_screening"} 
+        ]},
+        { id: "ue35_akk_ergebnis", text: "Wie lautete das Ergebnis?", options: [
+            {t: "negativ / CIN 1 / CIN2", next: "res_akk_ue35"},
+            {t: "CIN 3 oder höher", next: "res_cin3_therapie"}
+        ]},
+        { id: "ue35_screening", text: "Fand in den letzten zwei Kalenderjahren schon ein CO-Test statt (01761/01764)?", options: [
+            {t: "ja, die 01761", next: "ue35_pco_befund"},
+            {t: "ja, die 01764", next: "ue35_aco_befund"},
+            {t: "nein", next: "res_pco_okay"},
+            {t: "nicht bekannt", next: "res_pco_unknown"}
+        ]},
+        { id: "ue35_pco_befund", text: "Ergebnis des HPV-Tests?", options: [
+            {t: "HPV negativ", next: "ue35_pco_neg_pap"},
+            {t: "HPV positiv", next: "ue35_pco_pos_pap"},
+            {t: "HPV failed", next: "res_ue35_failed"}
+        ]},
+        { id: "ue35_pco_neg_pap", text: "Pap-Ergebnis bei HPV negativ:", options: [
+            {t: "I / II-a / II-p / II-g", next: "res_ue35_kura_3j"},
+            {t: "IIID1", next: "res_aco_01764"},
+            {t: "II-e / III-e", next: "res_endometrium"},
+            {t: "IIID2 / III-p / III-g / IV / V", next: "res_akk_kura"},
+            {t: "0 (t.u.)", next: "res_pzyto_hpv_kura"}
+        ]},
+        { id: "ue35_pco_pos_pap", text: "Pap-Ergebnis bei HPV positiv:", options: [
+            {t: "I / II-a / II-e", next: "res_aco_01764"},
+            {t: "Ab II-p / IIID1 und höher", next: "res_akk_kura"},
+            {t: "0 (t.u.)", next: "res_pzyto_hpv_kura"}
+        ]},
+        { id: "ue35_aco_befund", text: "Ergebnis des HPV-Tests?", options: [
+            {t: "HPV negativ", next: "ue35_aco_neg_pap"},
+            {t: "HPV positiv", next: "res_akk_kura_3j_aco"},
+            {t: "HPV failed", next: "res_aco_hpv_failed"}
+        ]},
+        { id: "ue35_aco_neg_pap", text: "Pap-Ergebnis bei HPV negativ:", options: [
+            {t: "I / II-a", next: "res_ue35_kura_3j_aco"},
+            {t: "II-p / II-g und höher", next: "res_akk_kura_3j_aco"},
+            {t: "0 (t.u.)", next: "res_azyto_01764"}
+        ]},
+
+        { id: "he_check_u35", text: "Hat die Patientin noch eine Zervix (z. B. nach LASH)?", options: [{t: "ja", next: "res_kura_kolpo_u35"}, {t: "nein", next: "res_keine_zervix"}]},
+        { id: "he_check_ue35", text: "Hat die Patientin noch eine Zervix (z. B. nach LASH)?", options: [{t: "ja", next: "res_kura_kolpo_ue35"}, {t: "nein", next: "res_keine_zervix"}]},
+
+        // --- ERGEBNISSE ---
+        { id: "res_akk_u35", text: "Ergebnis: A-Zyto und A-CO-Test halbjährlich im Wechsel (Muster 39, 01764). Bei weiterhin auffälligen Befunden nach 24 Monaten ist eine erneute AKK angeraten.", isEnd: true },
+        { id: "res_akk_ue35", text: "Ergebnis: A-Zyto und A-CO-Test halbjährlich im Wechsel (Muster 39, 01764). Hinweis: Nach der letzten negativen Abklärungsuntersuchung ist der nächste P-CO-Test erst in drei Kalenderjahren möglich.", isEnd: true },
+        { id: "res_cin3_therapie", text: "Ergebnis: Bei einer CIN 3 ist die Zielläsion erreicht und eine Therapie (Konisation/Laservaporisation) vorgesehen. Dadurch werden weitere zytologische Kontrollen kurativ (Muster 10 c).", isEnd: true },
+        { id: "res_kura_kolpo_u35", text: "Ergebnis: Nachsorgeuntersuchungen nach S3-Leitlinien kurativ (Muster 10 c). Der nächste P-CO-Test (01761) kann drei Jahre nach dem letzten P-CO-Test (01761) oder A-CO-Test (01764) abgerechnet werden.", isEnd: true },
+        { id: "res_kura_kolpo_ue35", text: "Ergebnis: Nachsorgeuntersuchungen nach S3-Leitlinien kurativ (Muster 10 c). Der nächste P-CO-Test (01761) kann drei Jahre nach dem letzten Test abgerechnet werden.", isEnd: true },
+        { id: "res_koni", text: "Ergebnis: kurative zytologische Kontrollen mit HPV-Diagnostik nach 6, 12 und 24 Monaten (Muster 10c).", isEnd: true },
+        { id: "res_keine_zervix", text: "Ergebnis: Bei Patienten ohne Zervix ist keine Zervix-Vorsorge abrechenbar. Nur kurativ (10 c) oder als IGEL-Leistung möglich.", isEnd: true },
+        { id: "res_pzyto_okay", text: "Ergebnis: Es kann eine P-Zyto abgerechnet werden (Muster 39, 01761).", isEnd: true },
+        { id: "res_pzyto_unknown", text: "Ergebnis: Es kann eine P-Zyto abgerechnet werden (Muster 39, 01761). Hinweis: Im Falle einer bereits erbrachten Vorsorgeleistung werden wir Sie kontaktieren, um die Abrechnung stattdessen kurativ vorzunehmen.", isEnd: true },
+        { id: "res_u35_kurativ_jahr", text: "Ergebnis: Der Fall kann nur kurativ abgerechnet werden (Muster 10 c) und die nächste Krebsvorsorge (01761) ist im folgenden Kalenderjahr möglich.", isEnd: true },
+        { id: "res_azyto_01764", text: "Ergebnis: Bei Patientinnen unter 30 Jahren kann eine A-Zyto abgerechnet werden (Muster 39, 01764). Bei Patientinnen über 30 Jahren sieht der Algorithmus einen A-HPV vor.", isEnd: true },
+        { id: "res_akk_kura", text: "Ergebnis: Abklärung durch AKK vorgesehen. Nur kurative Abrechnung (Muster 10 c) möglich, sofern keine AKK stattgefunden hat.", isEnd: true },
+        { id: "res_endometrium", text: "Ergebnis: Der GBA sieht keine Abklärungsuntersuchungen bei Veränderungen am Endometrium vor. Eine zytologische Kontrolle ist daher nur kurativ möglich (Muster 10 c).", isEnd: true },
+        { id: "res_pco_okay", text: "Ergebnis: Es kann ein P-CO-Test abgerechnet werden (Muster 39, 01761).", isEnd: true },
+        { id: "res_pco_unknown", text: "Ergebnis: Es kann ein P-CO-Test abgerechnet werden (Muster 39, 01761). Hinweis: Im Falle einer bereits erbrachten Vorsorgeleistung werden wir Sie kontaktieren, um die Abrechnung stattdessen kurativ vorzunehmen.", isEnd: true },
+        { id: "res_aco_01764", text: "Es kann ein A-CO-Test abgerechnet werden (Muster 39, 01764).", isEnd: true },
+        { id: "res_ue35_kura_3j", text: "Ergebnis: Der Fall kann nur kurativ abgerechnet werden (Muster 10 c) und die nächste Krebsvorsorge (01761) ist drei Jahre nach dem letzten P-CO-Test möglich.", isEnd: true },
+        { id: "res_ue35_kura_3j_aco", text: "Ergebnis: Der nächste P-CO-Test (01761) ist drei Jahre nach dem letzten A-CO-Test (01764) abrechenbar.", isEnd: true },
+        { id: "res_akk_kura_3j_aco", text: "Ergebnis: Abklärung durch AKK vorgesehen. Nur kurativ möglich. Der nächste P-CO-Test (01761) ist drei Jahre nach dem letzten A-CO-Test (01764) abrechenbar.", isEnd: true },
+        { id: "res_pzyto_hpv_kura", text: "Es kann nur eine P-Zyto abgerechnet werden (Muster 39, 01761). Ein erneuter HPV-Test ist nur kurativ abrechenbar (Muster 10c).", isEnd: true },
+        { id: "res_ue35_failed", text: "Es kann nur ein P-HPV abgerechnet werden (01761). Zytologie kurativ. Bei Pap 0 + HPV failed kann der gesamte P-CO-Test erneut abgerechnet werden.", isEnd: true },
+        { id: "res_aco_hpv_failed", text: "Es kann ein A-HPV abgerechnet werden (01764). Bei Pap 0 kann der gesamte A-CO-Test erneut abgerechnet werden (01764).", isEnd: true }
+    ];
+
+    let history = []; 
+    function render(id) {
+        const step = data.find(s => s.id === id);
+        const container = document.getElementById('content');
+        container.dataset.currentId = id;
+        let html = '';
+        if (step.isEnd) { html = `<div class="result">${step.text}</div>`; }
+        else {
+            html = `<h2>${step.text}</h2><div class="btn-container">`;
+            step.options.forEach(o => { 
+                const infoText = o.info ? `<span class="btn-info">${o.info}</span>` : '';
+                html += `<button class="btn" onclick="goTo('${o.next}')">${o.t}${infoText}</button>`; 
+            });
+            html += `</div>`;
+        }
+        if (history.length > 0) { html += `<button class="btn btn-back" onclick="goBack()">← Zurück</button>`; }
+        if (step.isEnd) { html += `<button class="btn btn-restart" onclick="restart()">Von vorne beginnen</button>`; }
+        container.innerHTML = html;
+    }
+    function goTo(nextId) { history.push(document.getElementById('content').dataset.currentId); render(nextId); }
+    function goBack() { if (history.length > 0) { render(history.pop()); } }
+    function restart() { history = []; render('start'); }
+    render('start');
+</script>
+
+</body>
+</html>
